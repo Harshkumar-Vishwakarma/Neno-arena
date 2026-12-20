@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Neon Arena Royale</title>
+<meta name="claude:search" content="Neon Arena Royale is a top-down 2D battle royale shooter you play in the browser or on a phone. You fight 19 bots in a shrinking arena, loot weapons, earn coins and unlock skins. Dark neon look. Similar to Surviv.io or Mini Royale.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{--bg:#0d0b1f;--ink:#eef1ff;--c1:#19e6ff;--c2:#ff3d8b;--mut:#8f93b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#241a55,#0d0b1fee 70%);z-index:5}
+.ov.h{display:none}
+.box{text-align:center;max-width:440px;padding:18px}
+h1{font-size:clamp(34px,8vw,60px);margin:0 0 4px;letter-spacing:2px;font-style:italic;color:var(--c1);text-shadow:0 0 22px var(--c1),3px 3px 0 var(--c2)}
+p{color:var(--mut);margin:6px 0 14px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 26px;margin:4px;cursor:pointer;color:#0d0b1f;background:var(--c1);box-shadow:0 4px 0 #0a8da0;font-size:18px}
+button.b{background:var(--c2);box-shadow:0 4px 0 #99245a;color:#fff}
+button:active{transform:translateY(3px);box-shadow:none}
+button:focus-visible{outline:3px solid #fff}
+.sk{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.sk button{width:56px;height:56px;border-radius:50%;padding:0;font-size:11px;color:#000;border:3px solid transparent}
+.sk button.on{border-color:#fff}
+.st{font-size:15px;color:var(--ink)}
+.ov.top{z-index:7}
+.ov{overflow-y:auto;align-items:flex-start;touch-action:pan-y}
+.ov>.box{margin:auto}
+.gear{position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 96px);z-index:4;width:44px;height:44px;padding:0;border-radius:50%;font-size:22px;line-height:1}
+.gear.h{display:none}
+.how{text-align:left;font-size:15px;line-height:1.5}
+.how li{margin:5px 0}
+.how h1{text-align:center}
+</style></head><body>
+<canvas id="c"></canvas>
+<button id="gear" class="gear h" aria-label="Pause and settings">⚙</button>
+<div class="ov h top" id="pause"><div class="box"><h1 style="font-size:36px">PAUSED</h1><button id="resume">Resume</button><button id="restart" class="b">Restart</button><br><button id="howp">How to play</button><button id="exit">Exit to menu</button></div></div>
+<div class="ov h top" id="howov"><div class="box how"><h1 style="font-size:34px">HOW TO PLAY</h1>
+<ul style="padding-left:20px;color:var(--ink)">
+<li><b>Goal:</b> be the last fighter alive. You face 19 bots.</li>
+<li><b>Move:</b> WASD keys, or drag your left thumb on the left half of the screen.</li>
+<li><b>Aim and shoot:</b> mouse and click, or drag your right thumb on the right half. Push the stick far to fire.</li>
+<li><b>Loot:</b> walk over the glowing circles. Green heals you. Yellow is an SMG, orange a shotgun, purple a rifle.</li>
+<li><b>Storm:</b> the red zone hurts you. Stay inside the pink circle. It keeps shrinking.</li>
+<li><b>Coins:</b> earn them from kills and a high rank. Spend them on skins in the menu.</li>
+<li><b>Endless Arena:</b> a small arena with no storm. Bots keep coming back, so the fight never ends. Revive with an ad to keep going. Coins are small here.</li>
+<li><b>Levels:</b> the higher your level, the tougher the bots.</li>
+<li><b>Pause:</b> tap the ⚙ button, or press Esc, to resume, restart or exit.</li></ul>
+<div style="text-align:center"><button id="hclose">Got it</button></div></div></div>
+<div class="ov" id="menu"><div class="box">
+<h1>NEON ARENA</h1><p>20 fighters. One shrinking arena. Be the last one standing.</p>
+<div class="st" id="stats"></div>
+<div class="sk" id="skins"></div>
+<p style="font-size:13px"><b>Battle Royale:</b> shrinking storm, last one standing, bigger coin rewards.<br><b>Endless Arena:</b> no storm, bots keep coming back, small rewards. Bots get stronger as your level grows.</p><button id="play">Battle Royale</button><button id="play2" class="b">Endless Arena</button><br><button id="howb">How to play</button>
+<p style="font-size:13px">Move: WASD or left stick. Aim and shoot: mouse or right stick.</p>
+</div></div>
+<div class="ov h" id="over"><div class="box">
+<h1 id="ot" style="font-size:40px">ELIMINATED</h1>
+<p id="od"></p>
+<button id="rev" class="b">Revive (watch ad)</button>
+<button id="dbl" class="b">Double coins (watch ad)</button><br>
+<button id="again">Play again</button><button id="home">Menu</button>
+</div></div>
+<script>
+"use strict";
+const C=document.getElementById('c'),X=C.getContext('2d');
+let W,H,Z0=1;
+function rs(){W=C.width=innerWidth;H=C.height=innerHeight;Z0=Math.min(W,H)<600?.75:1}
+addEventListener('resize',rs);rs();
+let MS=3000;const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// ---- save (per-viewer, safe if storage is blocked) ----
+let S={coins:0,wins:0,kills:0,best:20,skin:0,owned:[0],xp:0,day:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('nar')||'{}'))}catch(e){}
+function sv(){try{localStorage.setItem('nar',JSON.stringify(S))}catch(e){}}
+const SK=['#19e6ff','#ff3d8b','#ffd400','#7cff4d','#b36bff','#ff7a1a'],SKC=[0,100,200,300,500,800];
+// ---- ads: plug in CrazyGames / any SDK here ----
+function ad(type,cb){try{const s=window.CrazyGames&&CrazyGames.SDK;if(s){s.ad.requestAd(type,{adStarted(){},adFinished:cb,adError:cb});return}}catch(e){}cb()}
+// ---- sound ----
+let AC;function beep(f,d,v){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v||.03;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+// ---- weapons ----
+const WP=[{n:'Pistol',d:14,r:.35,s:750,sp:.05,p:1,rg:650},{n:'SMG',d:8,r:.09,s:700,sp:.14,p:1,rg:520},{n:'Shotgun',d:9,r:.8,s:640,sp:.38,p:6,rg:380},{n:'Rifle',d:24,r:.3,s:1000,sp:.02,p:1,rg:900}];
+const NM=['Blaze','Nova','Viper','Zed','Rex','Luna','Ghost','Ace','Pixel','Turbo','Echo','Hex','Orbit','Kilo','Fang','Jinx','Bolt','Rogue','Sky','Dash'];
+let ents,bul,loot,walls,feed,Z,P,state='menu',T,used,earned,rankNow,mode='br',DF=0;
+const keys={},ms={x:0,y:0,down:false},tc={l:null,r:null};
+function free(x,y){return !walls.some(w=>x>w.x-40&&x<w.x+w.w+40&&y>w.y-40&&y<w.y+w.h+40)}
+function spawn(bot,i){let x,y;do{x=rnd(100,MS-100);y=rnd(100,MS-100)}while(!free(x,y));
+ return{x,y,hp:100,w:bot&&Math.random()<DF*.8?1+Math.floor(Math.random()*3):0,cd:0,ang:0,bot,alive:true,kills:0,name:bot?NM[i%20]:'You',col:bot?SK[i%6]:SK[S.skin],react:.5,st:1,wx:x,wy:y,flash:0}}
+function start(){MS=mode==='ar'?1400:3000;DF=Math.min(1,(lvl()-1)/12);walls=[];for(let i=0;i<(mode==='ar'?22:70);i++){const w=rnd(60,200),h=rnd(60,200);walls.push({x:rnd(0,MS-w),y:rnd(0,MS-h),w,h})}
+ ents=[];P=spawn(false,0);ents.push(P);for(let i=0;i<19;i++)ents.push(spawn(true,i));
+ bul=[];loot=[];feed=[];for(let i=0;i<(mode==='ar'?35:110);i++){let x,y;do{x=rnd(60,MS-60);y=rnd(60,MS-60)}while(!free(x,y));const r=Math.random();loot.push({x,y,k:r<.35?-1:r<.75?1:r<.92?2:3})}
+ Z=mode==='ar'?{x:MS/2,y:MS/2,r:9e4,ph:5,t:0,from:9e4,R:[]}:{x:MS/2+rnd(-300,300),y:MS/2+rnd(-300,300),r:2100,ph:0,t:0,from:2100,R:[2100,1300,800,450,200,40]};
+ T=0;used=false;earned=0;state='play';$('menu').classList.add('h');$('over').classList.add('h');$('pause').classList.add('h');$('gear').classList.remove('h')}
+function col(e,r){for(const w of walls){const cx=Math.max(w.x,Math.min(e.x,w.x+w.w)),cy=Math.max(w.y,Math.min(e.y,w.y+w.h));const dx=e.x-cx,dy=e.y-cy,d=Math.hypot(dx,dy);if(d<r){if(!d){e.y-=r;continue}e.x+=dx/d*(r-d);e.y+=dy/d*(r-d)}}
+ e.x=Math.max(r,Math.min(MS-r,e.x));e.y=Math.max(r,Math.min(MS-r,e.y))}
+function shoot(e){if(e.cd>0||!e.alive)return;const w=WP[e.w];e.cd=w.r;
+ for(let i=0;i<w.p;i++){const a=e.ang+(Math.random()-.5)*w.sp*(e.bot?1.8-DF*1.0:1);bul.push({x:e.x+Math.cos(a)*22,y:e.y+Math.sin(a)*22,vx:Math.cos(a)*w.s,vy:Math.sin(a)*w.s,d:w.d*(e.bot?.8+DF*.6:1),o:e,l:w.rg/w.s})}
+ if(e===P)beep(e.w==2?90:e.w==3?150:240,.07)}
+function resp(e){let q,n=0;do{q=spawn(true,ents.indexOf(e));n++}while(n<12&&P.alive&&dist(q,P)<350);Object.assign(e,q)}
+function kill(e,o){e.alive=false;e.rt=2.5;if(o&&o!==e){o.kills++;feed.push({t:4,s:o.name+' eliminated '+e.name})}else feed.push({t:4,s:e.name+' was caught by the storm'});
+ if(e.w>0)loot.push({x:e.x,y:e.y,k:e.w});beep(70,.25,.05);
+ const n=ents.filter(x=>x.alive).length;
+ if(e===P){rankNow=n+1;setTimeout(()=>end(false),1200)}else if(n===1&&P.alive&&mode==='br')end(true)}
+function botAI(b,dt){let t=null,bd=620;
+ for(const e of ents){if(e===b||!e.alive)continue;const d=dist(b,e);if(d<bd){bd=d;t=e}}
+ let mx=0,my=0;const zd=dist(b,Z);
+ if(zd>Z.r-140){mx=Z.x-b.x;my=Z.y-b.y}
+ else if(t){const a=Math.atan2(t.y-b.y,t.x-b.x);b.ang=a+Math.sin(T*3+b.x)*.05;const k=bd>340?1:bd<170?-1:0;if(Math.random()<dt*.6)b.st*=-1;
+  mx=Math.cos(a)*k+Math.cos(a+1.57)*b.st*.7;my=Math.sin(a)*k+Math.sin(a+1.57)*b.st*.7;b.react-=dt;if(bd<WP[b.w].rg*.8&&b.react<=0)shoot(b)}
+ else{b.react=.65-DF*.45;let c=null,cd=800;for(const l of loot){const d=dist(b,l);if(d<cd){cd=d;c=l}}
+  if(c){mx=c.x-b.x;my=c.y-b.y}else{if(dist(b,{x:b.wx,y:b.wy})<60){b.wx=rnd(100,MS-100);b.wy=rnd(100,MS-100)}mx=b.wx-b.x;my=b.wy-b.y}
+  b.ang=Math.atan2(my,mx)}
+ const m=Math.hypot(mx,my)||1;const sp=165+DF*60;b.x+=mx/m*sp*dt;b.y+=my/m*sp*dt}
+function upd(dt){T+=dt;
+ if(mode==='ar'&&loot.length<30&&Math.random()<dt*2){let x,y;do{x=rnd(60,MS-60);y=rnd(60,MS-60)}while(!free(x,y));const r=Math.random();loot.push({x,y,k:r<.4?-1:r<.75?1:r<.92?2:3})}
+ // zone
+ Z.t+=dt;if(Z.ph<5){if(Z.t>14){const k=Math.min(1,(Z.t-14)/12);Z.r=Z.from+(Z.R[Z.ph+1]-Z.from)*k;if(k>=1){Z.ph++;Z.t=0;Z.from=Z.r}}}
+ // player input
+ if(P.alive){let mx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),my=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0),fire=ms.down;
+  if(tc.l){mx=tc.l.dx;my=tc.l.dy}
+  if(tc.r){if(Math.hypot(tc.r.dx,tc.r.dy)>.15){P.ang=Math.atan2(tc.r.dy,tc.r.dx)}if(Math.hypot(tc.r.dx,tc.r.dy)>.5)fire=true}
+  else if(!tc.l||ms.moved)P.ang=Math.atan2(ms.y-H/2,ms.x-W/2);
+  const m=Math.hypot(mx,my);if(m>0){const f=Math.min(1,m)/m;P.x+=mx*f*215*dt;P.y+=my*f*215*dt}
+  if(fire)shoot(P)}
+ for(const e of ents){if(!e.alive){if(mode==='ar'&&e.bot){e.rt-=dt;if(e.rt<=0)resp(e)}continue}if(e.bot)botAI(e,dt);e.cd-=dt;e.flash-=dt;col(e,16);
+  if(dist(e,Z)>Z.r){e.hp-=(3+Z.ph*3)*dt;if(e.hp<=0)kill(e,null)}
+  for(let i=loot.length-1;i>=0;i--){const l=loot[i];if(dist(e,l)<28){if(l.k<0){if(e.hp>=100)continue;e.hp=Math.min(100,e.hp+35)}else if(l.k>e.w){e.w=l.k;if(e===P)beep(520,.12)}else continue;loot.splice(i,1)}}}
+ for(let i=bul.length-1;i>=0;i--){const b=bul[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt;let dead=b.l<=0;
+  if(!dead)for(const w of walls)if(b.x>w.x&&b.x<w.x+w.w&&b.y>w.y&&b.y<w.y+w.h){dead=true;break}
+  if(!dead)for(const e of ents){if(!e.alive||e===b.o)continue;if(Math.hypot(e.x-b.x,e.y-b.y)<18){e.hp-=b.d;e.flash=.1;dead=true;if(e===P)beep(120,.1,.05);if(e.hp<=0)kill(e,b.o);break}}
+  if(dead)bul.splice(i,1)}
+ for(const f of feed)f.t-=dt;feed=feed.filter(f=>f.t>0)}
+function end(win){if(state!=='play'&&state!=='pause')return;state='over';$('pause').classList.add('h');$('gear').classList.add('h');const rank=win?1:rankNow;
+ earned=mode==='ar'?Math.min(P.kills*3,150):P.kills*15+Math.max(0,20-rank)*4+(win?150:0);S.coins+=earned;S.kills+=P.kills;S.xp+=earned;if(win)S.wins++;if(mode==='br')S.best=Math.min(S.best,rank);sv();
+ $('ot').textContent=win?'VICTORY':mode==='ar'?'DEFEATED':'ELIMINATED';$('ot').style.color=win?'#ffd400':'';
+ $('od').innerHTML=(mode==='ar'?'':'Rank <b>#'+rank+'</b> of 20 &nbsp; ')+'Kills <b>'+P.kills+'</b> &nbsp; Coins <b>+'+earned+'</b>';
+ $('rev').style.display=(win||used)?'none':'';$('dbl').style.display='';$('over').classList.remove('h')}
+// ---- render ----
+function draw(){X.setTransform(1,0,0,1,0,0);X.fillStyle='#0d0b1f';X.fillRect(0,0,W,H);if(!ents||state==='menu')return;
+ const s=Z0,cx=P.x,cy=P.y;X.setTransform(s,0,0,s,W/2-cx*s,H/2-cy*s);
+ X.fillStyle='#14123a';X.fillRect(0,0,MS,MS);X.strokeStyle='#1f1c55';X.lineWidth=1;X.beginPath();
+ const x0=Math.max(0,Math.floor((cx-W/s/2)/100)*100),x1=Math.min(MS,cx+W/s/2),y0=Math.max(0,Math.floor((cy-H/s/2)/100)*100),y1=Math.min(MS,cy+H/s/2);
+ for(let x=x0;x<=x1;x+=100){X.moveTo(x,y0);X.lineTo(x,y1)}for(let y=y0;y<=y1;y+=100){X.moveTo(x0,y);X.lineTo(x1,y)}X.stroke();
+ X.fillStyle='#2a2670';X.strokeStyle='#19e6ff';X.lineWidth=2;for(const w of walls){X.fillRect(w.x,w.y,w.w,w.h);X.strokeRect(w.x,w.y,w.w,w.h)}
+ for(const l of loot){X.fillStyle=l.k<0?'#4dff88':['','#ffd400','#ff7a1a','#b36bff'][l.k];X.beginPath();X.arc(l.x,l.y,l.k<0?10:12,0,7);X.fill();X.strokeStyle='#fff';X.lineWidth=2;X.stroke()}
+ for(const b of bul){X.fillStyle='#fff';X.beginPath();X.arc(b.x,b.y,4,0,7);X.fill()}
+ for(const e of ents){if(!e.alive)continue;X.save();X.translate(e.x,e.y);X.fillStyle='#0008';X.beginPath();X.ellipse(0,6,17,12,0,0,7);X.fill();
+  X.rotate(e.ang);X.fillStyle='#ddd';X.fillRect(8,-4,10+WP[e.w].p*1+e.w*4,8);X.fillStyle=e.flash>0?'#fff':e.col;X.beginPath();X.arc(0,0,16,0,7);X.fill();X.strokeStyle='#000';X.lineWidth=3;X.stroke();X.restore();
+  X.fillStyle='#000a';X.fillRect(e.x-18,e.y-30,36,5);X.fillStyle=e.hp>40?'#4dff88':'#ff3d3d';X.fillRect(e.x-18,e.y-30,36*Math.max(0,e.hp)/100,5);
+  if(e===P||dist(e,P)<420){X.fillStyle='#fff';X.font='12px sans-serif';X.textAlign='center';X.fillText(e.name,e.x,e.y-36)}}
+ if(mode==='br'){X.beginPath();X.rect(-2000,-2000,MS+4000,MS+4000);X.arc(Z.x,Z.y,Z.r,0,7,true);X.fillStyle='rgba(255,40,100,.28)';X.fill('evenodd');
+ X.strokeStyle='#ff3d8b';X.lineWidth=6;X.beginPath();X.arc(Z.x,Z.y,Z.r,0,7);X.stroke()}else{X.strokeStyle='#ff3d8b';X.lineWidth=8;X.strokeRect(0,0,MS,MS)}
+ // HUD
+ X.setTransform(1,0,0,1,0,0);X.textAlign='left';X.font='bold 18px sans-serif';
+ const al=ents.filter(e=>e.alive).length;X.fillStyle='#fff';X.fillText(mode==='ar'?'Endless Arena':'Alive '+al,16,30);X.fillText('Kills '+P.kills,16,54);
+ const nx=Z.ph<5?Math.max(0,Math.ceil(Z.t<14?14-Z.t:26-Z.t)):0;X.fillStyle='#ff3d8b';if(mode==='ar')X.fillText('Level '+lvl(),16,78);else X.fillText(Z.ph<5?(Z.t<14?'Storm closes in ':'Storm shrinking ')+nx+'s':'Final circle',16,78);
+ X.fillStyle='#000a';X.fillRect(W/2-120,H-44,240,16);X.fillStyle=P.hp>40?'#4dff88':'#ff3d3d';X.fillRect(W/2-120,H-44,240*Math.max(0,P.hp)/100,16);
+ X.fillStyle='#fff';X.textAlign='center';X.font='bold 14px sans-serif';X.fillText(WP[P.w].n,W/2,H-52);
+ X.textAlign='right';feed.forEach((f,i)=>{X.fillStyle='rgba(255,255,255,'+Math.min(1,f.t)+')';X.font='13px sans-serif';X.fillText(f.s,W-16,H-20-i*18)});
+ const m=110,k=m/MS,mx=W-m-12,my=12;X.fillStyle='#000a';X.fillRect(mx,my,m,m);X.strokeStyle='#ff3d8b';X.lineWidth=2;X.beginPath();X.arc(mx+Z.x*k,my+Z.y*k,Z.r*k,0,7);X.save();X.beginPath();X.rect(mx,my,m,m);X.clip();X.beginPath();X.arc(mx+Z.x*k,my+Z.y*k,Z.r*k,0,7);X.stroke();
+ X.fillStyle='#19e6ff';X.fillRect(mx+P.x*k-3,my+P.y*k-3,6,6);X.restore();
+ if(T<12&&navigator.maxTouchPoints>0&&!tc.l&&!tc.r){X.globalAlpha=.5;X.strokeStyle='#fff';X.fillStyle='#fff';X.lineWidth=3;X.textAlign='center';X.font='bold 14px sans-serif';[[W*.2,'MOVE'],[W*.8,'AIM + FIRE']].forEach(([x,l])=>{X.beginPath();X.arc(x,H*.72,50,0,7);X.stroke();X.fillText(l,x,H*.72+5)});X.globalAlpha=1}
+ for(const t of [tc.l,tc.r])if(t){X.strokeStyle='#fff6';X.lineWidth=3;X.beginPath();X.arc(t.ox,t.oy,50,0,7);X.stroke();X.fillStyle='#fff5';X.beginPath();X.arc(t.ox+t.dx*50,t.oy+t.dy*50,22,0,7);X.fill()}}
+let last=0;function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(state==='play')upd(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+// ---- input ----
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;keys[e.key]=false});
+C.addEventListener('mousemove',e=>{ms.x=e.clientX;ms.y=e.clientY;ms.moved=true});C.addEventListener('mousedown',e=>{ms.down=true;ms.x=e.clientX;ms.y=e.clientY});addEventListener('mouseup',()=>ms.down=false);
+function tch(e){e.preventDefault();for(const t of e.changedTouches){const side=t.clientX<W/2?'l':'r';
+ if(e.type==='touchstart'){if(!tc[side])tc[side]={id:t.identifier,ox:t.clientX,oy:t.clientY,dx:0,dy:0}}
+ else{const o=tc.l&&tc.l.id===t.identifier?'l':tc.r&&tc.r.id===t.identifier?'r':null;if(!o)continue;
+  if(e.type==='touchmove'){const q=tc[o];let dx=(t.clientX-q.ox)/50,dy=(t.clientY-q.oy)/50;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}q.dx=dx;q.dy=dy}else tc[o]=null}}}
+['touchstart','touchmove','touchend','touchcancel'].forEach(n=>C.addEventListener(n,tch,{passive:false}));
+// ---- menu ----
+function lvl(){return Math.floor(Math.sqrt(S.xp/60))+1}
+function menu(){state='menu';$('over').classList.add('h');$('pause').classList.add('h');$('gear').classList.add('h');$('menu').classList.remove('h');
+ $('stats').innerHTML='Level <b>'+lvl()+'</b> &nbsp; Coins <b>'+S.coins+'</b> &nbsp; Wins <b>'+S.wins+'</b> &nbsp; Kills <b>'+S.kills+'</b>';
+ $('skins').innerHTML='';SK.forEach((c,i)=>{const b=document.createElement('button');b.style.background=c;b.className=S.skin===i?'on':'';b.setAttribute('aria-label','Skin '+(i+1));b.textContent=S.owned.includes(i)?'':SKC[i];
+  b.onclick=()=>{if(!S.owned.includes(i)){if(S.coins<SKC[i])return;S.coins-=SKC[i];S.owned.push(i)}S.skin=i;sv();menu()};$('skins').appendChild(b)})}
+const today=Math.floor(Date.now()/864e5);if(S.day!==today){S.day=today;S.coins+=50;sv()}
+$('play').onclick=()=>{mode='br';ad('midgame',start)};$('play2').onclick=()=>{mode='ar';ad('midgame',start)};$('again').onclick=()=>ad('midgame',start);$('home').onclick=menu;
+function pause(on){if(on){if(state!=='play')return;state='pause';$('pause').classList.remove('h');tc.l=tc.r=null;ms.down=false}else if(state==='pause'){state='play';$('pause').classList.add('h')}}
+$('gear').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
+$('restart').onclick=()=>{$('pause').classList.add('h');ad('midgame',start)};$('exit').onclick=menu;
+const openHow=()=>$('howov').classList.remove('h');$('howb').onclick=openHow;$('howp').onclick=openHow;$('hclose').onclick=()=>$('howov').classList.add('h');
+addEventListener('keydown',e=>{if(e.key==='Escape')pause(state==='play')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+$('rev').onclick=()=>ad('rewarded',()=>{used=mode==='br';S.coins-=earned;S.xp-=earned;S.kills-=P.kills;const q=spawn(false,0);P.alive=true;P.hp=60;P.x=mode==='br'?Z.x:q.x;P.y=mode==='br'?Z.y:q.y;state='play';$('over').classList.add('h');$('gear').classList.remove('h')});
+$('dbl').onclick=()=>ad('rewarded',()=>{S.coins+=earned;sv();$('dbl').style.display='none';$('od').innerHTML+=' (doubled!)'});
+menu();
+</script></body></html>
